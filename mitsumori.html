@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>顧問料 見積書作成ツール</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#243B73; --navy-dark:#1A2B55; --brass:#B9912F; --brass-soft:#F4EBD3;
+    --paper:#F6F7F9; --card:#FFFFFF; --ink:#1F2937; --muted:#6B7280; --line:#E3E6EC;
+    --ok:#2E7D5B; --ng:#B3412E;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+    font-family:'Zen Kaku Gothic New','Hiragino Sans','Yu Gothic',sans-serif;font-size:.95rem;line-height:1.7}
+  .wrap{max-width:880px;margin:0 auto;padding:24px 16px 40px}
+  header h1{font-size:1.5rem;margin:0;color:var(--navy)}
+  header .sub{color:var(--muted);font-size:.85rem;margin-top:4px}
+  header .rule{height:3px;width:64px;background:var(--brass);margin:12px 0 20px;border-radius:2px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 18px 16px;margin-bottom:16px}
+  .step-h{display:flex;align-items:center;gap:10px;font-weight:700;font-size:1.05rem;margin-bottom:8px}
+  .num{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;flex:none;
+    background:var(--navy);color:#fff;font-size:.85rem;box-shadow:0 0 0 2px var(--brass)}
+  label{display:block;font-weight:500;margin:10px 0 4px}
+  .hint{color:var(--muted);font-size:.8rem}
+  input[type=text],input[type=date],select,textarea{width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:8px;
+    font:inherit;background:#fff;color:var(--ink)}
+  input.money,input.qty{font-variant-numeric:tabular-nums;text-align:right}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--brass);border-color:transparent}
+  input:disabled{background:var(--paper);color:var(--muted)}
+  .unit{display:flex;align-items:center;gap:8px}.unit span{color:var(--muted);white-space:nowrap}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 14px}
+  @media (max-width:600px){.grid2,.grid3{grid-template-columns:1fr}}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 14px;font:inherit;font-size:.88rem;
+    cursor:pointer;color:var(--ink)}
+  .chip.on{background:var(--navy);border-color:var(--navy);color:#fff;box-shadow:0 0 0 2px var(--brass) inset}
+  .chip:disabled{opacity:.35;cursor:not-allowed;text-decoration:line-through}
+  .opt{border-top:1px dashed var(--line);padding-top:10px;margin-top:12px}
+  .chk{display:flex;align-items:center;gap:8px;font-weight:700;margin:0;cursor:pointer}
+  .chk input{width:18px;height:18px;accent-color:var(--navy)}
+  .sub-fields{margin-left:26px}
+  .warn{color:var(--ng);font-size:.82rem;margin-top:6px}
+  .pill{display:inline-block;background:var(--brass-soft);color:#7a5c14;border-radius:6px;padding:1px 8px;font-size:.8rem;font-weight:700}
+  .free-row{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-bottom:8px}
+  @media (max-width:600px){.free-row{grid-template-columns:1fr 1fr}.free-row input:first-child{grid-column:1/3}}
+
+  .result{background:linear-gradient(160deg,var(--navy),var(--navy-dark));color:#fff;border:none}
+  .result .label{opacity:.85;font-size:.85rem}
+  .result .big{font-size:1.9rem;font-weight:700;color:var(--brass);font-variant-numeric:tabular-nums;line-height:1.3}
+  .result .row3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+  .result .row3 div{background:rgba(255,255,255,.08);border-radius:8px;padding:8px 10px}
+  .result .row3 b{display:block;font-size:1.15rem;font-variant-numeric:tabular-nums}
+  @media (max-width:600px){.result .row3{grid-template-columns:1fr}}
+  .btn{display:inline-block;background:var(--brass);color:#fff;border:none;border-radius:8px;padding:9px 18px;font:inherit;
+    font-weight:700;cursor:pointer;margin-top:14px}
+  .btn:hover{filter:brightness(.95)}
+  .formula{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.82rem;background:var(--paper);
+    border:1px dashed var(--line);border-radius:8px;padding:10px 12px;overflow-x:auto;white-space:pre-wrap}
+  h2{font-size:1.05rem;color:var(--navy);margin:0 0 8px}
+  ul{margin:0;padding-left:1.2em}
+  .notes{background:var(--brass-soft);border:none;border-left:4px solid var(--brass)}
+  .disclaimer{color:var(--muted);font-size:.78rem;margin-top:8px}
+  details summary{cursor:pointer;font-weight:700;color:var(--navy)}
+
+  /* ===== 見積書（A4） ===== */
+  .sheet-wrap{overflow-x:auto}
+  .sheet{background:#fff;width:100%;min-width:640px;padding:28px 30px;border:1px solid var(--line);border-radius:4px;
+    font-size:.82rem;line-height:1.55;color:#111}
+  .sheet h3{text-align:center;font-size:1.5rem;letter-spacing:.6em;margin:0 0 18px;padding-left:.6em;color:var(--navy);
+    border-bottom:3px double var(--navy);padding-bottom:6px}
+  .sheet .meta{display:flex;justify-content:space-between;gap:20px}
+  .sheet .to{font-size:1.15rem;font-weight:700;border-bottom:1px solid #111;padding-bottom:2px;min-width:55%}
+  .sheet .info{text-align:right;font-size:.78rem}
+  .sheet .issuer{text-align:right;margin-top:10px;font-size:.8rem;white-space:pre-wrap}
+  .sheet .issuer b{font-size:.95rem}
+  .sheet .total{display:flex;align-items:center;gap:14px;margin:14px 0 4px;border:2px solid var(--navy);padding:6px 12px;width:fit-content}
+  .sheet .total span{font-weight:700}
+  .sheet .total b{font-size:1.35rem;font-variant-numeric:tabular-nums}
+  .sheet .sumbox{display:grid;grid-template-columns:repeat(3,auto);gap:2px 18px;width:fit-content;font-size:.8rem;margin-bottom:12px}
+  .sheet table{width:100%;border-collapse:collapse;margin-top:6px;font-variant-numeric:tabular-nums}
+  .sheet th{background:var(--navy);color:#fff;font-weight:500;padding:5px 6px;font-size:.78rem;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .sheet td{border-bottom:1px solid #ccd;padding:5px 6px;vertical-align:top}
+  .sheet td.r,.sheet th.r{text-align:right;white-space:nowrap}
+  .sheet tr.sec td{background:#EEF1F7;font-weight:700;color:var(--navy);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .sheet tr.subt td{font-weight:700;border-bottom:2px solid #889}
+  .sheet .rm{font-size:.72rem;color:#555}
+  .sheet .remarks{margin-top:14px;border:1px solid #bbc;padding:8px 10px;white-space:pre-wrap;font-size:.76rem}
+  .sheet .remarks b{display:block;margin-bottom:2px}
+
+  @media print{
+    @page{size:A4;margin:12mm}
+    body{background:#fff}
+    .wrap>*:not(#sheetCard){display:none !important}
+    #sheetCard{border:none;padding:0;margin:0}
+    #sheetCard>h2,#sheetCard>.hint{display:none}
+    .sheet{border:none;min-width:0;padding:0}
+    .wrap{padding:0;max-width:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>顧問料 見積書作成ツール</h1>
+    <div class="sub">事務所HPの料金表（税込表記）に連動して見積書を作成します。法人・個人事業主向け（相続は別ツール）</div>
+    <div class="rule"></div>
+  </header>
+
+  <!-- ① 基本情報 -->
+  <section class="card">
+    <div class="step-h"><span class="num">1</span>宛先・基本情報</div>
+    <div class="grid2">
+      <div><label for="toName">宛名</label><input id="toName" type="text" placeholder="例：株式会社〇〇"></div>
+      <div><label for="honor">敬称</label>
+        <select id="honor"><option>御中</option><option>様</option></select></div>
+    </div>
+    <label for="subject">件名</label>
+    <input id="subject" type="text" value="税務顧問契約に関するお見積り">
+    <div class="grid3">
+      <div><label for="qDate">見積日</label><input id="qDate" type="date"></div>
+      <div><label for="qValid">有効期限</label><input id="qValid" type="date"></div>
+      <div><label for="qNo">見積番号</label><input id="qNo" type="text"></div>
+    </div>
+    <details style="margin-top:12px">
+      <summary>発行者（事務所情報）</summary>
+      <div class="grid2">
+        <div><label for="isName">事務所名</label><input id="isName" type="text" value="山田会計事務所（武田侑也税理士事務所）"></div>
+        <div><label for="isStaff">担当者</label><input id="isStaff" type="text" placeholder="例：税理士 〇〇"></div>
+      </div>
+      <label for="isAddr">住所・電話・登録番号など（改行可）</label>
+      <textarea id="isAddr" rows="3" placeholder="〒000-0000 名古屋市…&#10;TEL 052-000-0000"></textarea>
+    </details>
+  </section>
+
+  <!-- ② 顧問 -->
+  <section class="card">
+    <div class="step-h"><span class="num">2</span>顧問料</div>
+    <label>依頼者の区分</label>
+    <div class="chips" data-name="entity">
+      <button class="chip on" data-v="corp">法人</button>
+      <button class="chip" data-v="indiv">個人事業主</button>
+    </div>
+    <label>顧問契約</label>
+    <div class="chips" data-name="advisory">
+      <button class="chip on" data-v="yes">あり</button>
+      <button class="chip" data-v="no">なし（スポット）</button>
+    </div>
+    <div class="hint" id="advHint"></div>
+    <label>プラン</label>
+    <div class="chips" data-name="plan">
+      <button class="chip on" data-v="kicho">記帳代行プラン</button>
+      <button class="chip" data-v="jika">自計化プラン</button>
+    </div>
+    <label for="band">年間売上区分</label>
+    <select id="band"></select>
+    <label>面談回数</label>
+    <div class="chips" data-name="meet">
+      <button class="chip on" data-v="0">面談なし</button>
+      <button class="chip" data-v="1">年1回</button>
+      <button class="chip" data-v="2">年4回</button>
+      <button class="chip" data-v="3">年6回</button>
+      <button class="chip" data-v="4">年12回</button>
+    </div>
+    <div class="warn" id="meetWarn"></div>
+    <div id="manualBox" style="display:none">
+      <label for="manualFee">月額顧問料（5億円以上は別途見積りのため手入力）</label>
+      <div class="unit"><input id="manualFee" class="money" type="text" inputmode="numeric" placeholder="例：120,000"><span>円/月</span></div>
+    </div>
+    <div class="hint" id="tableFee"></div>
+
+    <div class="opt" id="journalBox">
+      <label for="journals">月平均の仕訳数（記帳代行プラン）</label>
+      <div class="unit"><input id="journals" class="qty" type="text" inputmode="numeric" placeholder="未入力なら超過なし"><span>仕訳/月</span></div>
+      <div class="hint" id="journalHint"></div>
+    </div>
+
+    <div class="opt">
+      <div class="grid2">
+        <div><label for="addFee">業種加算・部門別加算（手入力）</label>
+          <div class="unit"><input id="addFee" class="money" type="text" inputmode="numeric" placeholder="0"><span>円/月</span></div>
+          <input id="addLabel" type="text" style="margin-top:6px" placeholder="内容（例：建設業加算）"></div>
+        <div><label for="webDisc">Web面談割引（手入力）</label>
+          <div class="unit"><input id="webDisc" class="money" type="text" inputmode="numeric" placeholder="0"><span>円/月 引き</span></div></div>
+      </div>
+      <label class="chk" style="margin-top:12px"><input type="checkbox" id="baseAdj" checked>決算料・申告料・年末調整の計算の基準に、加算・割引後の顧問料を使う</label>
+      <div class="hint">オフにすると、料金表のままの顧問料（加算・割引の前）を基準にします。</div>
+    </div>
+  </section>
+
+  <!-- ③ 決算・申告 -->
+  <section class="card">
+    <div class="step-h"><span class="num">3</span>決算・確定申告</div>
+    <label>消費税の申告</label>
+    <div class="chips" data-name="ctax">
+      <button class="chip on" data-v="yes">あり</button>
+      <button class="chip" data-v="no">なし（免税事業者など）</button>
+    </div>
+
+    <div id="corpBox">
+      <div class="opt">
+        <label class="chk"><input type="checkbox" id="useKessan" checked>法人決算料</label>
+        <div class="sub-fields" id="kessanSpot" style="display:none">
+          <label>決算のみ（顧問契約なし）</label>
+          <div class="chips" data-name="kessanType">
+            <button class="chip on" data-v="check">チェックあり（220,000円〜）</button>
+            <button class="chip" data-v="nocheck">チェックなし（110,000円〜）</button>
+          </div>
+          <label for="kessanAmt">決算料（最低料金から調整可）</label>
+          <div class="unit"><input id="kessanAmt" class="money" type="text" inputmode="numeric" value="220,000"><span>円</span></div>
+        </div>
+        <div class="hint" id="kessanHint"></div>
+      </div>
+    </div>
+
+    <div id="indivBox" style="display:none">
+      <div class="opt">
+        <label class="chk"><input type="checkbox" id="useJigyo" checked>事業所得の確定申告</label>
+        <div class="hint sub-fields" id="jigyoHint"></div>
+      </div>
+      <div class="opt">
+        <label class="chk"><input type="checkbox" id="useFudo">不動産所得の確定申告 <span class="pill">33,000円〜</span></label>
+        <div class="sub-fields"><div class="unit"><input id="fudoAmt" class="money" type="text" inputmode="numeric" value="33,000"><span>円</span></div>
+        <div class="hint">青色申告で記帳が必要な場合は、別途記帳代行料がかかります（④の自由行で加算）。</div></div>
+      </div>
+      <div class="opt">
+        <label class="chk"><input type="checkbox" id="useJoto">不動産の譲渡所得の確定申告 <span class="pill">55,000円〜</span></label>
+        <div class="sub-fields"><div class="unit"><input id="jotoAmt" class="money" type="text" inputmode="numeric" value="55,000"><span>円</span></div>
+        <div class="hint">各種特例を使う場合は加算があります（金額を直接修正）。</div></div>
+      </div>
+      <div class="opt">
+        <label class="chk"><input type="checkbox" id="useEtc">二ヶ所給与・ふるさと納税・医療費控除等 <span class="pill">11,000円〜</span></label>
+        <div class="sub-fields"><div class="unit"><input id="etcAmt" class="money" type="text" inputmode="numeric" value="11,000"><span>円</span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ④ その他 -->
+  <section class="card">
+    <div class="step-h"><span class="num">4</span>その他の業務・自由行</div>
+    <div class="opt" style="border-top:none;margin-top:0;padding-top:0">
+      <label class="chk"><input type="checkbox" id="useNencho">年末調整・合計表 <span class="pill">顧問料×1ヵ月分</span></label>
+      <div class="sub-fields"><label for="emp">従業員数（年末調整の対象人数）</label>
+        <div class="unit"><input id="emp" class="qty" type="text" inputmode="numeric" placeholder="例：12"><span>人</span></div>
+        <div class="hint">10人を超える場合、超える分は1人5,500円を加算します。</div></div>
+    </div>
+    <div class="opt">
+      <label class="chk"><input type="checkbox" id="useShokyaku">償却資産税の申告 <span class="pill">1自治体 5,500円〜</span></label>
+      <div class="sub-fields grid2">
+        <div><label for="munis">自治体数</label><div class="unit"><input id="munis" class="qty" type="text" inputmode="numeric" value="1"><span>自治体</span></div></div>
+        <div><label for="shokyakuUnit">単価</label><div class="unit"><input id="shokyakuUnit" class="money" type="text" inputmode="numeric" value="5,500"><span>円</span></div></div>
+      </div>
+    </div>
+    <div class="opt">
+      <label class="chk"><input type="checkbox" id="useChosa">税務調査立会 <span class="pill">1日 66,000円</span></label>
+      <div class="sub-fields"><label for="chosaDays">日数</label>
+        <div class="unit"><input id="chosaDays" class="qty" type="text" inputmode="numeric" value="1"><span>日</span></div></div>
+    </div>
+    <div class="opt">
+      <label>自由行（値引きはマイナスで入力：例 -5,000）</label>
+      <div id="freeRows"></div>
+    </div>
+    <label for="remarks">備考（見積書に表示）</label>
+    <textarea id="remarks" rows="3">・初回のご相談（1時間）は無料です。
+・記帳内容・業種・取引量により、金額が変わることがあります。</textarea>
+  </section>
+
+  <!-- 結果 -->
+  <section class="card result" aria-live="polite">
+    <div class="label">年間お見積額（税込）</div>
+    <div class="big" id="rTotal">入力してください</div>
+    <div class="row3">
+      <div><span class="label">月額費用</span><b id="rMonthly">—</b></div>
+      <div><span class="label">年1回の費用（決算・申告など）</span><b id="rAnnual">—</b></div>
+      <div><span class="label">スポット費用</span><b id="rSpot">—</b></div>
+    </div>
+    <button class="btn" id="btnPrint" type="button">見積書を印刷・PDF保存</button>
+    <div id="outPanel" style="display:none;margin-top:12px;background:rgba(255,255,255,.1);border-radius:8px;padding:10px 12px;font-size:.85rem">
+      <div id="outMsg">埋め込み画面では印刷が制限されているようです。次のいずれかの方法で出力してください。</div>
+      <button class="btn" id="btnTab" type="button" style="margin-top:8px">① 新しいタブで開いて印刷</button>
+      <button class="btn" id="btnDl" type="button" style="margin-top:8px">② 見積書をファイルで保存</button>
+      <button class="btn" id="btnCopy" type="button" style="margin-top:8px">③ 見積書をコピー（Word・Excelに貼り付け）</button>
+      <div id="outStatus" style="margin-top:6px;color:var(--brass);font-weight:700"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>計算式</h2>
+    <div class="formula" id="formula">—</div>
+  </section>
+
+  <!-- 見積書プレビュー -->
+  <section class="card" id="sheetCard">
+    <h2>見積書プレビュー</h2>
+    <div class="hint" style="margin-bottom:8px">「見積書を印刷・PDF保存」でこの部分だけをA4で印刷します（印刷設定の「背景のグラフィック」をオンにしてください）。</div>
+    <div class="sheet-wrap"><div class="sheet" id="sheet"></div></div>
+  </section>
+
+  <section class="card">
+    <h2>料金の根拠・計算ルール</h2>
+    <ul>
+      <li>料金表：山田会計事務所HP「料金表」 https://yamadakaikei-tax.jp/fees/（令和8年（2026年）12月1日確認）。料金はすべて税込表記。</li>
+      <li>法人決算料（顧問契約あり）：顧問料の5ヵ月分。消費税の申告がない場合は4ヵ月分。</li>
+      <li>個人の事業所得の確定申告：顧問料の3ヵ月分。消費税の申告が必要な場合は4ヵ月分。</li>
+      <li>年末調整・合計表：顧問料の1ヵ月分。従業員が10人を超える場合、超える分は1人5,500円を加算。</li>
+      <li>追加記帳料（記帳代行プラン）：仕訳数が仕訳基準数を超える場合、100仕訳ごとに11,000円。</li>
+      <li>見積書の「うち消費税額」は、税込合計×10/110の1円未満を切り捨てて表示（すべて10%の対象として計算）。</li>
+    </ul>
+  </section>
+
+  <section class="card notes">
+    <h2>留意点</h2>
+    <ul>
+      <li>料金表の改定にあわせて、このツール内の単価表（スクリプト内の <code>FEES</code>）も更新してください。</li>
+      <li>年間売上5億円以上は料金表上「別途お見積り」のため、月額顧問料を手入力します。</li>
+      <li>年1億円未満の区分に「年6回」「年12回」の面談の設定はありません（料金表で「—」）。</li>
+      <li>追加記帳料は「100仕訳11,000円」を<strong>月ごと・100仕訳単位の切り上げ</strong>で計算しています。端数の扱い（切り上げ／按分）は事務所の運用に合わせて確認してください（要確認）。</li>
+      <li>顧問契約のない個人の事業所得の確定申告は、選んだ区分・プランの顧問料（料金表の額）を基準に計算します。</li>
+      <li>「〜」が付く料金は最低料金です。見積書の摘要に「最低料金」と表示されます。</li>
+      <li>見積書は適格請求書ではありません。請求書の発行時には、登録番号や税率ごとの区分など適格請求書の記載事項を満たしてください（消費税法第57条の4第1項、要原典確認）。</li>
+    </ul>
+    <div class="disclaimer">本ツールは見積額の目安を作るための所内ツールです。最終的な金額は担当税理士が確認のうえ決定します。</div>
+  </section>
+</div>
+
+<script>
+/* ===== 料金表データ（税込・円／月）=====
+   出典：https://yamadakaikei-tax.jp/fees/ （令和8年12月1日確認）
+   列：[面談なし, 年1回, 年4回, 年6回, 年12回]  null＝設定なし  'quote'＝別途お見積り */
+const FEES = {
+  bands: ['1,000万円未満','1,000万円以上3,000万円未満','3,000万円以上5,000万円未満',
+          '5,000万円以上1億円未満','1億円以上3億円未満','3億円以上5億円未満','5億円以上'],
+  meetLabels: ['面談なし','年1回','年4回','年6回','年12回'],
+  journalBase: [50,100,150,200,300,400,500],
+  kicho: [
+    [16500,17600,20900,null,null],
+    [22000,23100,26400,28600,35200],
+    [27500,28600,31900,34100,40700],
+    [33000,34100,37400,39600,46200],
+    [44000,46200,51700,57200,70400],
+    [66000,69300,77000,85800,105600],
+    'quote'
+  ],
+  jika: [
+    [11000,12100,15400,null,null],
+    [16500,17600,20900,23100,29700],
+    [22000,23100,26400,28600,35200],
+    [27500,28600,31900,34100,40700],
+    [33000,35200,40700,46200,59400],
+    [44000,47300,55000,63800,83600],
+    'quote'
+  ],
+  extraJournalPer100: 11000,
+  kessanMonths: {withCtax:5, noCtax:4},
+  jigyoMonths: {withCtax:4, noCtax:3},
+  kessanOnly: {check:220000, nocheck:110000},
+  nenchoOver: {threshold:10, perHead:5500},
+  shokyakuUnit: 5500,
+  chosaPerDay: 66000,
+  fudo:33000, joto:55000, etc:11000
+};
+
+/* ===== 計算ロジック（純粋関数・Node.jsでテスト可能）===== */
+function tableFee(plan, band, meet){
+  const row = FEES[plan][band];
+  if (row === 'quote') return 'quote';
+  return row[meet];
+}
+function ceilDiv(a,b){ return Math.ceil(a/b); }
+
+function compute(s){
+  // s: 入力状態オブジェクト
+  const items = [];   // {sec:'monthly'|'annual'|'spot', name, unit, qty, uom, amount, rm}
+  const fx = [];      // 計算式
+  const errors = [];
+  const meetLabel = FEES.meetLabels[s.meet];
+  const planLabel = s.plan === 'kicho' ? '記帳代行プラン' : '自計化プラン';
+
+  // --- 顧問料（基準額）
+  let t = tableFee(s.plan, s.band, s.meet);
+  let tableMonthly = null;
+  if (t === 'quote'){
+    if (s.manualFee == null){ errors.push('月額顧問料を手入力してください（5億円以上）'); }
+    else tableMonthly = s.manualFee;
+  } else if (t == null){
+    errors.push('この売上区分には「' + meetLabel + '」の設定がありません');
+  } else tableMonthly = t;
+
+  if (errors.length) return {errors, items:[], fx:[], totals:null};
+
+  const add = s.addFee || 0, disc = s.webDisc || 0;
+  const adjMonthly = tableMonthly + add - disc;
+  const base = s.baseAdj ? adjMonthly : tableMonthly;
+  fx.push(`料金表の顧問料：${planLabel}／${FEES.bands[s.band]}／${meetLabel} = ${yen(tableMonthly)}`);
+  if (add || disc) fx.push(`調整後の月額 = ${yen(tableMonthly)} + ${yen(add)}（加算） − ${yen(disc)}（Web面談割引） = ${yen(adjMonthly)}`);
+  fx.push(`決算料などの基準とする顧問料 = ${yen(base)}（${s.baseAdj ? '加算・割引後' : '料金表のまま'}）`);
+
+  // --- 月額
+  if (s.advisory){
+    items.push({sec:'monthly', name:`顧問料（${planLabel}・${meetLabel}）`, unit:tableMonthly, qty:1, uom:'月', amount:tableMonthly,
+      rm:`年間売上 ${FEES.bands[s.band]}` + (s.band===6?'（個別見積り）':'')});
+    if (add) items.push({sec:'monthly', name: s.addLabel || '業種・部門別加算', unit:add, qty:1, uom:'月', amount:add, rm:''});
+    if (disc) items.push({sec:'monthly', name:'Web面談割引', unit:-disc, qty:1, uom:'月', amount:-disc, rm:''});
+    if (s.plan === 'kicho' && s.journals != null){
+      const baseJ = FEES.journalBase[s.band];
+      const over = Math.max(0, s.journals - baseJ);
+      if (over > 0){
+        const units = ceilDiv(over, 100);
+        const amt = units * FEES.extraJournalPer100;
+        items.push({sec:'monthly', name:'追加記帳料', unit:FEES.extraJournalPer100, qty:units, uom:'100仕訳', amount:amt,
+          rm:`仕訳基準数${baseJ}を${over}仕訳超過`});
+        fx.push(`追加記帳料 = ⌈(${s.journals} − ${baseJ}) ÷ 100⌉ × 11,000 = ${units} × 11,000 = ${yen(amt)}／月`);
+      } else fx.push(`仕訳数 ${s.journals} ≦ 仕訳基準数 ${baseJ} → 追加記帳料なし`);
+    }
+  }
+
+  // --- 年1回
+  if (s.entity === 'corp' && s.useKessan){
+    if (s.advisory){
+      const m = s.ctax ? FEES.kessanMonths.withCtax : FEES.kessanMonths.noCtax;
+      const amt = base * m;
+      items.push({sec:'annual', name:'法人決算料' + (s.ctax?'（消費税申告を含む）':''), unit:base, qty:m, uom:'ヵ月分', amount:amt, rm:'顧問料の' + m + 'ヵ月分'});
+      fx.push(`法人決算料 = ${yen(base)} × ${m}ヵ月 = ${yen(amt)}（消費税申告${s.ctax?'あり':'なし'}）`);
+    } else {
+      const amt = s.kessanAmt || 0;
+      items.push({sec:'annual', name:'法人決算料（決算のみ・' + (s.kessanType==='check'?'チェックあり':'チェックなし') + '）', unit:amt, qty:1, uom:'式', amount:amt,
+        rm: amt === FEES.kessanOnly[s.kessanType] ? '最低料金' : ''});
+      fx.push(`法人決算料（決算のみ） = ${yen(amt)}`);
+    }
+  }
+  if (s.entity === 'indiv'){
+    if (s.useJigyo){
+      const m = s.ctax ? FEES.jigyoMonths.withCtax : FEES.jigyoMonths.noCtax;
+      const amt = base * m;
+      items.push({sec:'annual', name:'確定申告（事業所得）' + (s.ctax?'・消費税申告':''), unit:base, qty:m, uom:'ヵ月分', amount:amt, rm:'顧問料の' + m + 'ヵ月分'});
+      fx.push(`確定申告（事業所得） = ${yen(base)} × ${m}ヵ月 = ${yen(amt)}（消費税申告${s.ctax?'あり':'なし'}）`);
+    }
+    if (s.useFudo){ const a=s.fudoAmt||0; items.push({sec:'annual', name:'確定申告（不動産所得）', unit:a, qty:1, uom:'式', amount:a, rm:a===FEES.fudo?'最低料金':''}); }
+    if (s.useEtc){ const a=s.etcAmt||0; items.push({sec:'annual', name:'確定申告（二ヶ所給与・ふるさと納税・医療費控除等）', unit:a, qty:1, uom:'式', amount:a, rm:a===FEES.etc?'最低料金':''}); }
+    if (s.useJoto){ const a=s.jotoAmt||0; items.push({sec:'spot', name:'確定申告（不動産の譲渡所得）', unit:a, qty:1, uom:'式', amount:a, rm:a===FEES.joto?'最低料金（特例適用時は加算）':''}); }
+  }
+  if (s.useNencho){
+    const emp = s.emp || 0;
+    const overN = Math.max(0, emp - FEES.nenchoOver.threshold);
+    items.push({sec:'annual', name:'年末調整・法定調書合計表', unit:base, qty:1, uom:'ヵ月分', amount:base, rm:'顧問料の1ヵ月分' + (emp?`（対象${emp}人）`:'')});
+    let f = `年末調整・合計表 = ${yen(base)} × 1ヵ月`;
+    if (overN > 0){
+      const a = overN * FEES.nenchoOver.perHead;
+      items.push({sec:'annual', name:'年末調整 人数加算', unit:FEES.nenchoOver.perHead, qty:overN, uom:'人', amount:a, rm:'10人を超える分'});
+      f += ` ＋ (${emp} − 10)人 × 5,500 = ${yen(base + a)}`;
+    } else f += ` = ${yen(base)}`;
+    fx.push(f);
+  }
+  if (s.useShokyaku){
+    const n = s.munis || 0, u = s.shokyakuUnit || 0;
+    items.push({sec:'annual', name:'償却資産税の申告', unit:u, qty:n, uom:'自治体', amount:u*n, rm:u===FEES.shokyakuUnit?'最低料金':''});
+    fx.push(`償却資産税 = ${yen(u)} × ${n}自治体 = ${yen(u*n)}`);
+  }
+  if (s.useChosa){
+    const d = s.chosaDays || 0;
+    items.push({sec:'spot', name:'税務調査立会', unit:FEES.chosaPerDay, qty:d, uom:'日', amount:FEES.chosaPerDay*d, rm:'実施時のみ'});
+  }
+  // --- 自由行
+  (s.free||[]).forEach(r=>{
+    if (!r.name && !r.amount) return;
+    if (r.amount == null) return;
+    items.push({sec:r.sec, name:r.name || '（名称未入力）', unit:r.amount, qty:1, uom: r.sec==='monthly'?'月':'式', amount:r.amount, rm:''});
+  });
+
+  const sum = sec => items.filter(i=>i.sec===sec).reduce((a,i)=>a+i.amount,0);
+  const monthly = sum('monthly'), annual = sum('annual'), spot = sum('spot');
+  const yearTotal = monthly*12 + annual + spot;
+  const taxIn = Math.floor(yearTotal * 10 / 110);
+  fx.push(`年間お見積額 = 月額 ${yen(monthly)} × 12 ＋ 年1回 ${yen(annual)} ＋ スポット ${yen(spot)} = ${yen(yearTotal)}`);
+  fx.push(`うち消費税額（10%） = ⌊${yen(yearTotal)} × 10 ÷ 110⌋ = ${yen(taxIn)}`);
+  return {errors:[], items, fx, totals:{monthly, annual, spot, yearTotal, taxIn, tableMonthly, base}};
+}
+function yen(n){ return (n<0?'▲':'') + Math.abs(n).toLocaleString('ja-JP'); }
+if (typeof module !== 'undefined') module.exports = { compute, FEES, tableFee };
+</script>
+
+<script>
+if (typeof document !== 'undefined'){
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// 全角→半角、マイナス（-、−、▲）対応
+const toNum = (s, allowNeg) => {
+  let t = String(s).replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+  const neg = allowNeg && /^[\s]*[-−ー▲△]/.test(t);
+  t = t.replace(/[^\d]/g,'');
+  if (t === '') return null;
+  return neg ? -Number(t) : Number(t);
+};
+function formatMoney(el, allowNeg){
+  const before = el.value.length, pos = el.selectionStart;
+  const raw = el.value;
+  const n = toNum(raw, allowNeg);
+  if (n === null){ el.value = (allowNeg && /^[-−▲]$/.test(raw.trim())) ? raw : ''; return; }
+  el.value = (n<0?'-':'') + Math.abs(n).toLocaleString('ja-JP');
+  const diff = el.value.length - before;
+  try { el.setSelectionRange(pos + diff, pos + diff); } catch(e){}
+}
+
+// 売上区分
+FEES.bands.forEach((b,i)=>{ const o=document.createElement('option'); o.value=i; o.textContent=b; $('band').appendChild(o); });
+$('band').value = 1;
+
+// 自由行
+const secOpts = '<option value="monthly">月額</option><option value="annual" selected>年1回</option><option value="spot">スポット</option>';
+for (let i=0;i<3;i++){
+  const d = document.createElement('div'); d.className='free-row';
+  d.innerHTML = `<input type="text" class="fName" placeholder="項目名（例：記帳代行料、値引き）"><select class="fSec">${secOpts}</select><input type="text" class="fAmt money" inputmode="numeric" placeholder="金額">`;
+  $('freeRows').appendChild(d);
+}
+
+// チップ
+const chipVal = name => document.querySelector(`.chips[data-name="${name}"] .chip.on`).dataset.v;
+document.querySelectorAll('.chips').forEach(g=>{
+  g.addEventListener('click', e=>{
+    const b = e.target.closest('.chip'); if (!b || b.disabled) return;
+    g.querySelectorAll('.chip').forEach(c=>c.classList.remove('on')); b.classList.add('on');
+    if (g.dataset.name === 'kessanType'){ $('kessanAmt').value = yen(FEES.kessanOnly[b.dataset.v]); }
+    render();
+  });
+});
+
+// 日付・番号の初期値
+const today = new Date();
+const iso = d => new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+$('qDate').value = iso(today);
+const v = new Date(today); v.setDate(v.getDate()+30); $('qValid').value = iso(v);
+$('qNo').value = 'Q' + iso(today).replace(/-/g,'') + '-01';
+
+function wareki(isoStr){
+  if (!isoStr) return '';
+  const [y,m,d] = isoStr.split('-').map(Number);
+  const r = y - 2018;
+  return `令和${r===1?'元':r}年（${y}年）${m}月${d}日`;
+}
+
+function readState(){
+  const free = [...document.querySelectorAll('.free-row')].map(r=>({
+    name: r.querySelector('.fName').value.trim(),
+    sec: r.querySelector('.fSec').value,
+    amount: toNum(r.querySelector('.fAmt').value, true)
+  }));
+  return {
+    entity: chipVal('entity'), advisory: chipVal('advisory')==='yes', plan: chipVal('plan'),
+    band: Number($('band').value), meet: Number(chipVal('meet')),
+    manualFee: toNum($('manualFee').value), journals: toNum($('journals').value),
+    addFee: toNum($('addFee').value), addLabel: $('addLabel').value.trim(), webDisc: toNum($('webDisc').value),
+    baseAdj: $('baseAdj').checked, ctax: chipVal('ctax')==='yes',
+    useKessan: $('useKessan').checked, kessanType: chipVal('kessanType'), kessanAmt: toNum($('kessanAmt').value),
+    useJigyo: $('useJigyo').checked, useFudo: $('useFudo').checked, fudoAmt: toNum($('fudoAmt').value),
+    useJoto: $('useJoto').checked, jotoAmt: toNum($('jotoAmt').value), useEtc: $('useEtc').checked, etcAmt: toNum($('etcAmt').value),
+    useNencho: $('useNencho').checked, emp: toNum($('emp').value),
+    useShokyaku: $('useShokyaku').checked, munis: toNum($('munis').value), shokyakuUnit: toNum($('shokyakuUnit').value),
+    useChosa: $('useChosa').checked, chosaDays: toNum($('chosaDays').value),
+    free
+  };
+}
+
+function updateUI(s){
+  // 面談チップの可否
+  const row = FEES[s.plan][s.band];
+  document.querySelectorAll('.chips[data-name="meet"] .chip').forEach(c=>{
+    const i = Number(c.dataset.v);
+    c.disabled = row !== 'quote' && row[i] == null;
+  });
+  $('meetWarn').textContent = '';
+  if (row !== 'quote' && row[s.meet] == null){
+    $('meetWarn').textContent = 'この売上区分には「' + FEES.meetLabels[s.meet] + '」の設定がないため、「面談なし」に戻しました。';
+    document.querySelectorAll('.chips[data-name="meet"] .chip').forEach(c=>c.classList.toggle('on', c.dataset.v==='0'));
+    s.meet = 0;
+  }
+  $('manualBox').style.display = row === 'quote' ? '' : 'none';
+  $('tableFee').textContent = row === 'quote' ? '' : '料金表の月額顧問料：' + yen(row[s.meet]) + ' 円';
+  $('journalBox').style.display = (s.plan==='kicho' && s.advisory) ? '' : 'none';
+  $('journalHint').textContent = '仕訳基準数：' + FEES.journalBase[s.band] + '仕訳/月（超える分は100仕訳ごとに11,000円）';
+  $('corpBox').style.display = s.entity==='corp' ? '' : 'none';
+  $('indivBox').style.display = s.entity==='indiv' ? '' : 'none';
+  $('kessanSpot').style.display = s.advisory ? 'none' : '';
+  $('advHint').textContent = s.advisory ? '' :
+    (s.entity==='corp' ? '顧問料は計上しません。プラン・売上区分は年末調整などの基準額の計算に使います。'
+                       : '顧問料は計上しません。確定申告料は、選んだプラン・売上区分の顧問料を基準に計算します。');
+  $('kessanHint').textContent = s.advisory ? `顧問料の${s.ctax?5:4}ヵ月分（消費税申告${s.ctax?'あり':'なし'}）` : '';
+  $('jigyoHint').textContent = `顧問料の${s.ctax?4:3}ヵ月分（消費税申告${s.ctax?'あり':'なし'}）`;
+  if (s.entity==='corp') $('honor').value = $('honor').value || '御中';
+}
+
+function renderSheet(s, r){
+  const secName = {monthly:'月額費用', annual:'年1回の費用（決算・申告など）', spot:'スポット費用（必要時のみ）'};
+  let rows = '';
+  ['monthly','annual','spot'].forEach(sec=>{
+    const its = r.items.filter(i=>i.sec===sec);
+    if (!its.length) return;
+    rows += `<tr class="sec"><td colspan="5">${secName[sec]}</td></tr>`;
+    its.forEach(i=>{
+      rows += `<tr><td>${esc(i.name)}${i.rm?`<div class="rm">${esc(i.rm)}</div>`:''}</td>
+        <td class="r">${yen(i.unit)}</td><td class="r">${i.qty}</td><td>${esc(i.uom)}</td><td class="r">${yen(i.amount)}</td></tr>`;
+    });
+    const st = its.reduce((a,i)=>a+i.amount,0);
+    if (sec==='monthly'){
+      rows += `<tr class="subt"><td colspan="4">月額小計</td><td class="r">${yen(st)}</td></tr>`;
+      rows += `<tr class="subt"><td colspan="4">年額換算（月額小計 × 12ヵ月）</td><td class="r">${yen(st*12)}</td></tr>`;
+    } else rows += `<tr class="subt"><td colspan="4">小計</td><td class="r">${yen(st)}</td></tr>`;
+  });
+  const t = r.totals;
+  const to = $('toName').value.trim() || '　　　　　　　　　　';
+  $('sheet').innerHTML = `
+    <h3>御見積書</h3>
+    <div class="meta">
+      <div style="flex:1">
+        <div class="to">${esc(to)}　${esc($('honor').value)}</div>
+        <div style="margin-top:8px">件名：${esc($('subject').value)}</div>
+        <div style="margin-top:2px">下記のとおりお見積り申し上げます。</div>
+        <div class="total"><span>年間お見積額</span><b>¥${yen(t.yearTotal)}</b><span>（税込）</span></div>
+        <div class="sumbox">
+          <span>月額費用 ${yen(t.monthly)}円</span><span>年1回 ${yen(t.annual)}円</span><span>スポット ${yen(t.spot)}円</span>
+          <span style="grid-column:1/4">うち消費税額（10%） ${yen(t.taxIn)}円</span>
+        </div>
+      </div>
+      <div style="min-width:36%">
+        <div class="info">見積番号：${esc($('qNo').value)}<br>見積日：${wareki($('qDate').value)}<br>有効期限：${wareki($('qValid').value)}</div>
+        <div class="issuer"><b>${esc($('isName').value)}</b>\n${esc($('isAddr').value)}${$('isStaff').value?'\n担当：'+esc($('isStaff').value):''}</div>
+      </div>
+    </div>
+    <table>
+      <thead><tr><th style="text-align:left">項目・摘要</th><th class="r">単価</th><th class="r">数量</th><th>単位</th><th class="r">金額（税込）</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <div class="remarks"><b>備考</b>${esc($('remarks').value)}
+・金額はすべて税込（消費税10%）です。月額費用は毎月、年1回の費用は決算・申告時に、スポット費用は実施時にご請求します。</div>`;
+}
+
+function render(){
+  let s = readState();
+  updateUI(s);
+  s = readState();
+  const r = compute(s);
+  if (r.errors.length){
+    $('rTotal').textContent = '入力してください';
+    ['rMonthly','rAnnual','rSpot'].forEach(id=>$(id).textContent='—');
+    $('formula').textContent = r.errors.join('\n');
+    $('sheet').innerHTML = '<div class="hint">' + esc(r.errors.join(' / ')) + '</div>';
+    return;
+  }
+  const t = r.totals;
+  $('rTotal').textContent = yen(t.yearTotal) + ' 円';
+  $('rMonthly').textContent = yen(t.monthly) + ' 円/月';
+  $('rAnnual').textContent = yen(t.annual) + ' 円';
+  $('rSpot').textContent = yen(t.spot) + ' 円';
+  $('formula').textContent = r.fx.join('\n');
+  renderSheet(s, r);
+}
+
+// ===== 出力（Notion埋め込みなど、印刷が制限される環境への対応）=====
+function sheetFileName(){
+  const to = ($('toName').value.trim() || '宛名未入力').replace(/[\\/:*?"<>|]/g,'');
+  return `御見積書_${to}_${$('qDate').value.replace(/-/g,'')}.html`;
+}
+function standaloneHtml(autoPrint){
+  const css = document.querySelector('style').textContent;
+  return `<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><title>${esc(sheetFileName().replace(/\.html$/,''))}</title>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>${css}
+body{background:#fff}.sheet{border:none;min-width:0;max-width:800px;margin:0 auto}</style></head>
+<body><div class="wrap"><section class="card" id="sheetCard" style="border:none"><div class="sheet">${$('sheet').innerHTML}</div></section></div>
+${autoPrint ? '<script>window.addEventListener("load",function(){setTimeout(function(){try{window.print()}catch(e){}},400)});<\/script>' : ''}
+</body></html>`;
+}
+function setStatus(msg){ $('outStatus').textContent = msg; }
+$('btnPrint').addEventListener('click', ()=>{
+  const t0 = performance.now();
+  let ok = true;
+  try { window.print(); } catch(e){ ok = false; }
+  // 印刷ダイアログが開くと print() はダイアログを閉じるまで戻らない。すぐ戻った場合は制限されたとみなす
+  if (!ok || performance.now() - t0 < 400){ $('outPanel').style.display = ''; setStatus(''); }
+});
+$('btnTab').addEventListener('click', ()=>{
+  const url = URL.createObjectURL(new Blob([standaloneHtml(true)], {type:'text/html'}));
+  let w = null;
+  try { w = window.open(url, '_blank'); } catch(e){}
+  setStatus(w ? '新しいタブで見積書を開きました。印刷画面が出ない場合は、そのタブで Ctrl+P（Macは ⌘+P）を押してください。'
+              : 'この画面では新しいタブを開けませんでした。②か③をお試しください。');
+});
+$('btnDl').addEventListener('click', ()=>{
+  try {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([standaloneHtml(true)], {type:'text/html'}));
+    a.download = sheetFileName();
+    document.body.appendChild(a); a.click(); a.remove();
+    setStatus('「' + sheetFileName() + '」を保存しました。開くと印刷画面が出ます。保存されない場合は③をお試しください。');
+  } catch(e){ setStatus('この画面ではファイルを保存できませんでした。③をお試しください。'); }
+});
+$('btnCopy').addEventListener('click', async ()=>{
+  // 貼り付け先（Word・Excel）で書式が残るよう、見た目のスタイルを要素に直接書き込んだ複製をコピーする
+  const src = $('sheet');
+  const node = src.cloneNode(true);
+  const props = ['color','background-color','font-size','font-weight','text-align','letter-spacing',
+    'border-top','border-right','border-bottom','border-left','padding','white-space','vertical-align','width'];
+  const a = [src, ...src.querySelectorAll('*')], b = [node, ...node.querySelectorAll('*')];
+  a.forEach((el,i)=>{
+    const cs = getComputedStyle(el);
+    b[i].setAttribute('style', props.map(p=>`${p}:${cs.getPropertyValue(p)}`).join(';') + ';font-family:"Yu Gothic","游ゴシック",sans-serif');
+  });
+  node.querySelectorAll('table').forEach(t=>{ t.setAttribute('border','0'); t.style.borderCollapse='collapse'; t.style.width='100%'; });
+  const holder = document.createElement('div');
+  holder.style.cssText = 'position:fixed;left:-10000px;top:0;width:800px';
+  holder.appendChild(node); document.body.appendChild(holder);
+  let ok = false;
+  try {
+    const sel = window.getSelection(); const range = document.createRange();
+    range.selectNodeContents(node); sel.removeAllRanges(); sel.addRange(range);
+    ok = document.execCommand('copy'); sel.removeAllRanges();
+  } catch(e){}
+  holder.remove();
+  if (!ok){
+    try {
+      await navigator.clipboard.write([new ClipboardItem({
+        'text/html': new Blob([node.innerHTML], {type:'text/html'}),
+        'text/plain': new Blob([node.innerText], {type:'text/plain'})})]);
+      ok = true;
+    } catch(e){}
+  }
+  setStatus(ok ? '見積書をコピーしました。WordやExcelに貼り付けてください（罫線・色は貼り付け先で整えてください）。'
+               : 'コピーできませんでした。お手数ですが、元のHTMLファイルをブラウザで開いて印刷してください。');
+});
+
+document.querySelectorAll('input.money,input.qty').forEach(el=>{
+  el.addEventListener('input', e=>{ formatMoney(e.target, e.target.classList.contains('fAmt')); render(); });
+});
+document.querySelectorAll('input,select,textarea').forEach(el=>{
+  if (!el.classList.contains('money') && !el.classList.contains('qty')){
+    el.addEventListener('input', render); el.addEventListener('change', render);
+  }
+});
+render();
+}
+</script>
+</body>
+</html>
