@@ -93,12 +93,14 @@
   .sheet .remarks b{display:block;margin-bottom:2px}
 
   @media print{
-    @page{size:A4;margin:12mm}
+    /* 余白0にするとブラウザの日時・タイトル・URLのヘッダー/フッターが出なくなる。余白は見積書側で確保 */
+    @page{size:A4;margin:0}
     body{background:#fff}
+    .sheet{padding:14mm 14mm 12mm !important;-webkit-box-decoration-break:clone;box-decoration-break:clone}
     .wrap>*:not(#sheetCard){display:none !important}
     #sheetCard{border:none;padding:0;margin:0}
     #sheetCard>h2,#sheetCard>.hint{display:none}
-    .sheet{border:none;min-width:0;padding:0}
+    .sheet{border:none;min-width:0}
     .wrap{padding:0;max-width:none}
   }
 </style>
@@ -760,7 +762,8 @@ function standaloneHtml(autoPrint){
   return `<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><title>${esc(sheetFileName().replace(/\.html$/,''))}</title>
 <link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
 <style>${css}
-body{background:#fff}.sheet{border:none;min-width:0;max-width:800px;margin:0 auto}</style></head>
+body{background:#fff}.sheet{border:none;min-width:0;max-width:800px;margin:0 auto}
+@media print{.sheet{max-width:none}}</style></head>
 <body><div class="wrap"><section class="card" id="sheetCard" style="border:none"><div class="sheet">${$('sheet').innerHTML}</div></section></div>
 ${autoPrint ? '<script>window.addEventListener("load",function(){setTimeout(function(){try{window.print()}catch(e){}},400)});<\/script>' : ''}
 </body></html>`;
@@ -769,7 +772,10 @@ function setStatus(msg){ $('outStatus').textContent = msg; }
 $('btnPrint').addEventListener('click', ()=>{
   const t0 = performance.now();
   let ok = true;
+  const oldTitle = document.title;
+  document.title = sheetFileName().replace(/\.html$/,'');   // PDF保存時のファイル名になる
   try { window.print(); } catch(e){ ok = false; }
+  document.title = oldTitle;
   // 印刷ダイアログが開くと print() はダイアログを閉じるまで戻らない。すぐ戻った場合は制限されたとみなす
   if (!ok || performance.now() - t0 < 400){ $('outPanel').style.display = ''; setStatus(''); }
 });
