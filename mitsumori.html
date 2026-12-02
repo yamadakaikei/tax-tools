@@ -167,8 +167,8 @@
       <button class="chip" data-v="4">年12回</button>
     </div>
     <div class="warn" id="meetWarn"></div>
-    <div id="manualBox" style="display:none">
-      <label for="manualFee">月額顧問料（5億円以上は別途見積りのため手入力）</label>
+    <div id="manualBox">
+      <label for="manualFee" id="manualLabel">月額顧問料の手入力（空欄なら料金表の額）</label>
       <div class="unit"><input id="manualFee" class="money" type="text" inputmode="numeric" placeholder="例：120,000"><span>円/月</span></div>
     </div>
     <div class="hint" id="tableFee"></div>
@@ -269,6 +269,15 @@
 ・記帳内容・業種・取引量により、金額が変わることがあります。</textarea>
   </section>
 
+  <!-- ⑤ 手修正 -->
+  <section class="card">
+    <div class="step-h"><span class="num">5</span>金額の手修正（任意）</div>
+    <div class="hint">料金表から計算した金額を変えたいときに入力します。空欄なら計算額のまま。入力した項目は見積書の摘要に「手修正」と表示されます。</div>
+    <div id="ovRows"></div>
+    <div id="ovNone" class="hint" style="margin-top:8px">計算で求める項目がまだありません。</div>
+    <button class="btn" id="ovClear" type="button" style="background:#fff;color:var(--navy);border:1px solid var(--line)">手修正をすべてクリア</button>
+  </section>
+
   <!-- 結果 -->
   <section class="card result" aria-live="polite">
     <div class="label">年間お見積額（税込）</div>
@@ -320,6 +329,8 @@
       <li>年1億円未満の区分に「年6回」「年12回」の面談の設定はありません（料金表で「—」）。</li>
       <li>追加記帳料は「100仕訳11,000円」を<strong>月ごと・100仕訳単位の切り上げ</strong>で計算しています。端数の扱い（切り上げ／按分）は事務所の運用に合わせて確認してください（要確認）。</li>
       <li>顧問契約のない個人の事業所得の確定申告は、選んだ区分・プランの顧問料（料金表の額）を基準に計算します。</li>
+      <li>⑤で手修正した項目は、見積書の摘要に「手修正（計算額 ○円）」と表示されます。顧客に渡す前に摘要の表示が適切か確認してください。</li>
+      <li>②の「月額顧問料の手入力」を使うと、決算料・確定申告・年末調整の基準額も手入力の額で計算します。</li>
       <li>「〜」が付く料金は最低料金です。見積書の摘要に「最低料金」と表示されます。</li>
       <li>見積書は適格請求書ではありません。請求書の発行時には、登録番号や税率ごとの区分など適格請求書の記載事項を満たしてください（消費税法第57条の4第1項、要原典確認）。</li>
     </ul>
@@ -386,23 +397,28 @@ function compute(s){
   if (t === 'quote'){
     if (s.manualFee == null){ errors.push('月額顧問料を手入力してください（5億円以上）'); }
     else tableMonthly = s.manualFee;
+  } else if (s.manualFee != null){
+    tableMonthly = s.manualFee;
   } else if (t == null){
     errors.push('この売上区分には「' + meetLabel + '」の設定がありません');
   } else tableMonthly = t;
+  const komonManual = t !== 'quote' && s.manualFee != null;
 
   if (errors.length) return {errors, items:[], fx:[], totals:null};
 
   const add = s.addFee || 0, disc = s.webDisc || 0;
   const adjMonthly = tableMonthly + add - disc;
   const base = s.baseAdj ? adjMonthly : tableMonthly;
-  fx.push(`料金表の顧問料：${planLabel}／${FEES.bands[s.band]}／${meetLabel} = ${yen(tableMonthly)}`);
+  fx.push(komonManual
+    ? `顧問料（手入力） = ${yen(tableMonthly)}（料金表の額 ${t == null ? '設定なし' : yen(t)}）`
+    : `料金表の顧問料：${planLabel}／${FEES.bands[s.band]}／${meetLabel} = ${yen(tableMonthly)}`);
   if (add || disc) fx.push(`調整後の月額 = ${yen(tableMonthly)} + ${yen(add)}（加算） − ${yen(disc)}（Web面談割引） = ${yen(adjMonthly)}`);
   fx.push(`決算料などの基準とする顧問料 = ${yen(base)}（${s.baseAdj ? '加算・割引後' : '料金表のまま'}）`);
 
   // --- 月額
   if (s.advisory){
     items.push({sec:'monthly', name:`顧問料（${planLabel}・${meetLabel}）`, unit:tableMonthly, qty:1, uom:'月', amount:tableMonthly,
-      rm:`年間売上 ${FEES.bands[s.band]}` + (s.band===6?'（個別見積り）':'')});
+      rm:`年間売上 ${FEES.bands[s.band]}` + (s.band===6?'（個別見積り）':'') + (komonManual?'（手修正）':'')});
     if (add) items.push({sec:'monthly', name: s.addLabel || '業種・部門別加算', unit:add, qty:1, uom:'月', amount:add, rm:''});
     if (disc) items.push({sec:'monthly', name:'Web面談割引', unit:-disc, qty:1, uom:'月', amount:-disc, rm:''});
     if (s.plan === 'kicho' && s.journals != null){
@@ -411,7 +427,7 @@ function compute(s){
       if (over > 0){
         const units = ceilDiv(over, 100);
         const amt = units * FEES.extraJournalPer100;
-        items.push({sec:'monthly', name:'追加記帳料', unit:FEES.extraJournalPer100, qty:units, uom:'100仕訳', amount:amt,
+        items.push({key:'journal', sec:'monthly', name:'追加記帳料', unit:FEES.extraJournalPer100, qty:units, uom:'100仕訳', amount:amt,
           rm:`仕訳基準数${baseJ}を${over}仕訳超過`});
         fx.push(`追加記帳料 = ⌈(${s.journals} − ${baseJ}) ÷ 100⌉ × 11,000 = ${units} × 11,000 = ${yen(amt)}／月`);
       } else fx.push(`仕訳数 ${s.journals} ≦ 仕訳基準数 ${baseJ} → 追加記帳料なし`);
@@ -423,7 +439,7 @@ function compute(s){
     if (s.advisory){
       const m = s.ctax ? FEES.kessanMonths.withCtax : FEES.kessanMonths.noCtax;
       const amt = base * m;
-      items.push({sec:'annual', name:'法人決算料' + (s.ctax?'（消費税申告を含む）':''), unit:base, qty:m, uom:'ヵ月分', amount:amt, rm:'顧問料の' + m + 'ヵ月分'});
+      items.push({key:'kessan', sec:'annual', name:'法人決算料' + (s.ctax?'（消費税申告を含む）':''), unit:base, qty:m, uom:'ヵ月分', amount:amt, rm:'顧問料の' + m + 'ヵ月分'});
       fx.push(`法人決算料 = ${yen(base)} × ${m}ヵ月 = ${yen(amt)}（消費税申告${s.ctax?'あり':'なし'}）`);
     } else {
       const amt = s.kessanAmt || 0;
@@ -436,7 +452,7 @@ function compute(s){
     if (s.useJigyo){
       const m = s.ctax ? FEES.jigyoMonths.withCtax : FEES.jigyoMonths.noCtax;
       const amt = base * m;
-      items.push({sec:'annual', name:'確定申告（事業所得）' + (s.ctax?'・消費税申告':''), unit:base, qty:m, uom:'ヵ月分', amount:amt, rm:'顧問料の' + m + 'ヵ月分'});
+      items.push({key:'jigyo', sec:'annual', name:'確定申告（事業所得）' + (s.ctax?'・消費税申告':''), unit:base, qty:m, uom:'ヵ月分', amount:amt, rm:'顧問料の' + m + 'ヵ月分'});
       fx.push(`確定申告（事業所得） = ${yen(base)} × ${m}ヵ月 = ${yen(amt)}（消費税申告${s.ctax?'あり':'なし'}）`);
     }
     if (s.useFudo){ const a=s.fudoAmt||0; items.push({sec:'annual', name:'確定申告（不動産所得）', unit:a, qty:1, uom:'式', amount:a, rm:a===FEES.fudo?'最低料金':''}); }
@@ -446,24 +462,37 @@ function compute(s){
   if (s.useNencho){
     const emp = s.emp || 0;
     const overN = Math.max(0, emp - FEES.nenchoOver.threshold);
-    items.push({sec:'annual', name:'年末調整・法定調書合計表', unit:base, qty:1, uom:'ヵ月分', amount:base, rm:'顧問料の1ヵ月分' + (emp?`（対象${emp}人）`:'')});
+    items.push({key:'nencho', sec:'annual', name:'年末調整・法定調書合計表', unit:base, qty:1, uom:'ヵ月分', amount:base, rm:'顧問料の1ヵ月分' + (emp?`（対象${emp}人）`:'')});
     let f = `年末調整・合計表 = ${yen(base)} × 1ヵ月`;
     if (overN > 0){
       const a = overN * FEES.nenchoOver.perHead;
-      items.push({sec:'annual', name:'年末調整 人数加算', unit:FEES.nenchoOver.perHead, qty:overN, uom:'人', amount:a, rm:'10人を超える分'});
+      items.push({key:'nenchoAdd', sec:'annual', name:'年末調整 人数加算', unit:FEES.nenchoOver.perHead, qty:overN, uom:'人', amount:a, rm:'10人を超える分'});
       f += ` ＋ (${emp} − 10)人 × 5,500 = ${yen(base + a)}`;
     } else f += ` = ${yen(base)}`;
     fx.push(f);
   }
   if (s.useShokyaku){
     const n = s.munis || 0, u = s.shokyakuUnit || 0;
-    items.push({sec:'annual', name:'償却資産税の申告', unit:u, qty:n, uom:'自治体', amount:u*n, rm:u===FEES.shokyakuUnit?'最低料金':''});
+    items.push({key:'shokyaku', sec:'annual', name:'償却資産税の申告', unit:u, qty:n, uom:'自治体', amount:u*n, rm:u===FEES.shokyakuUnit?'最低料金':''});
     fx.push(`償却資産税 = ${yen(u)} × ${n}自治体 = ${yen(u*n)}`);
   }
   if (s.useChosa){
     const d = s.chosaDays || 0;
-    items.push({sec:'spot', name:'税務調査立会', unit:FEES.chosaPerDay, qty:d, uom:'日', amount:FEES.chosaPerDay*d, rm:'実施時のみ'});
+    items.push({key:'chosa', sec:'spot', name:'税務調査立会', unit:FEES.chosaPerDay, qty:d, uom:'日', amount:FEES.chosaPerDay*d, rm:'実施時のみ'});
   }
+  // --- 手修正（上書き）
+  const ov = s.overrides || {};
+  items.forEach(i=>{
+    if (!i.key) return;
+    i.calc = i.amount;
+    if (ov[i.key] != null && ov[i.key] !== i.amount){
+      fx.push(`手修正：${i.name}　計算額 ${yen(i.amount)} → ${yen(ov[i.key])}`);
+      i.rm = `手修正（計算額 ${yen(i.amount)}円）`;
+      i.unit = ov[i.key]; i.qty = 1; i.uom = i.sec === 'monthly' ? '月' : '式';
+      i.amount = ov[i.key];
+    }
+  });
+
   // --- 自由行
   (s.free||[]).forEach(r=>{
     if (!r.name && !r.amount) return;
@@ -508,6 +537,26 @@ function formatMoney(el, allowNeg){
 // 売上区分
 FEES.bands.forEach((b,i)=>{ const o=document.createElement('option'); o.value=i; o.textContent=b; $('band').appendChild(o); });
 $('band').value = 1;
+
+// 手修正の行（計算で求める項目）
+const OV_KEYS = [['journal','追加記帳料（月額）'],['kessan','法人決算料'],['jigyo','確定申告（事業所得）'],
+  ['nencho','年末調整・法定調書合計表'],['nenchoAdd','年末調整 人数加算'],['shokyaku','償却資産税の申告'],['chosa','税務調査立会']];
+OV_KEYS.forEach(([k,label])=>{
+  const d = document.createElement('div'); d.className = 'opt'; d.id = 'ovRow_'+k; d.style.display = 'none';
+  d.innerHTML = `<label for="ov_${k}">${label} <span class="hint" id="ovCalc_${k}"></span></label>
+    <div class="unit"><input id="ov_${k}" class="money" type="text" inputmode="numeric" placeholder="空欄なら計算額"><span>円</span></div>`;
+  $('ovRows').appendChild(d);
+});
+$('ovClear').addEventListener('click', ()=>{ OV_KEYS.forEach(([k])=>{ $('ov_'+k).value=''; }); render(); });
+function updateOvRows(r){
+  const present = new Map((r.items||[]).filter(i=>i.key).map(i=>[i.key,i]));
+  OV_KEYS.forEach(([k])=>{
+    const it = present.get(k);
+    $('ovRow_'+k).style.display = it ? '' : 'none';
+    if (it) $('ovCalc_'+k).textContent = '計算額 ' + yen(it.calc) + ' 円';
+  });
+  $('ovNone').style.display = present.size ? 'none' : '';
+}
 
 // 自由行
 const secOpts = '<option value="monthly">月額</option><option value="annual" selected>年1回</option><option value="spot">スポット</option>';
@@ -560,6 +609,7 @@ function readState(){
     useNencho: $('useNencho').checked, emp: toNum($('emp').value),
     useShokyaku: $('useShokyaku').checked, munis: toNum($('munis').value), shokyakuUnit: toNum($('shokyakuUnit').value),
     useChosa: $('useChosa').checked, chosaDays: toNum($('chosaDays').value),
+    overrides: Object.fromEntries(OV_KEYS.map(([k])=>[k, toNum($('ov_'+k).value)])),
     free
   };
 }
@@ -577,7 +627,9 @@ function updateUI(s){
     document.querySelectorAll('.chips[data-name="meet"] .chip').forEach(c=>c.classList.toggle('on', c.dataset.v==='0'));
     s.meet = 0;
   }
-  $('manualBox').style.display = row === 'quote' ? '' : 'none';
+  $('manualLabel').textContent = row === 'quote'
+    ? '月額顧問料（5億円以上は別途見積りのため手入力）'
+    : '月額顧問料の手入力（空欄なら料金表の額）';
   $('tableFee').textContent = row === 'quote' ? '' : '料金表の月額顧問料：' + yen(row[s.meet]) + ' 円';
   $('journalBox').style.display = (s.plan==='kicho' && s.advisory) ? '' : 'none';
   $('journalHint').textContent = '仕訳基準数：' + FEES.journalBase[s.band] + '仕訳/月（超える分は100仕訳ごとに11,000円）';
@@ -642,6 +694,7 @@ function render(){
   updateUI(s);
   s = readState();
   const r = compute(s);
+  updateOvRows(r);
   if (r.errors.length){
     $('rTotal').textContent = '入力してください';
     ['rMonthly','rAnnual','rSpot'].forEach(id=>$(id).textContent='—');
