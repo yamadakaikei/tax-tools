@@ -195,15 +195,23 @@
   <!-- ③ 決算・申告 -->
   <section class="card">
     <div class="step-h"><span class="num">3</span>決算・確定申告</div>
-    <label>消費税の申告</label>
-    <div class="chips" data-name="ctax">
-      <button class="chip on" data-v="yes">あり</button>
-      <button class="chip" data-v="no">なし（免税事業者など）</button>
-    </div>
-
     <div id="corpBox">
       <div class="opt">
         <label class="chk"><input type="checkbox" id="useKessan" checked>法人決算料</label>
+        <div class="sub-fields" id="kessanAdv">
+          <label>種類</label>
+          <div class="chips" data-name="kessanCtax">
+            <button class="chip on" data-v="yes">消費税申告あり（顧問料5ヵ月分）</button>
+            <button class="chip" data-v="no">消費税申告なし（顧問料4ヵ月分）</button>
+          </div>
+          <div class="grid2">
+            <div><label for="kessanUnit">単価（月額顧問料）</label>
+              <div class="unit"><input id="kessanUnit" class="money" type="text" inputmode="numeric"><span>円</span></div></div>
+            <div><label for="kessanMonths">月数</label>
+              <div class="unit"><input id="kessanMonths" class="qty" type="text" inputmode="numeric"><span>ヵ月分</span></div></div>
+          </div>
+          <div class="hint">空欄なら顧問料・料金表の月数で計算します。数字を入れると、その単価・月数で計算します。</div>
+        </div>
         <div class="sub-fields" id="kessanSpot" style="display:none">
           <label>決算のみ（顧問契約なし）</label>
           <div class="chips" data-name="kessanType">
@@ -220,7 +228,20 @@
     <div id="indivBox" style="display:none">
       <div class="opt">
         <label class="chk"><input type="checkbox" id="useJigyo" checked>事業所得の確定申告</label>
-        <div class="hint sub-fields" id="jigyoHint"></div>
+        <div class="sub-fields">
+          <label>種類</label>
+          <div class="chips" data-name="jigyoCtax">
+            <button class="chip on" data-v="yes">消費税申告あり（顧問料4ヵ月分）</button>
+            <button class="chip" data-v="no">消費税申告なし（顧問料3ヵ月分）</button>
+          </div>
+          <div class="grid2">
+            <div><label for="jigyoUnit">単価（月額顧問料）</label>
+              <div class="unit"><input id="jigyoUnit" class="money" type="text" inputmode="numeric"><span>円</span></div></div>
+            <div><label for="jigyoMonths">月数</label>
+              <div class="unit"><input id="jigyoMonths" class="qty" type="text" inputmode="numeric"><span>ヵ月分</span></div></div>
+          </div>
+          <div class="hint">空欄なら顧問料・料金表の月数で計算します。</div>
+        </div>
       </div>
       <div class="opt">
         <label class="chk"><input type="checkbox" id="useFudo">不動産所得の確定申告 <span class="pill">33,000円〜</span></label>
@@ -437,10 +458,15 @@ function compute(s){
   // --- 年1回
   if (s.entity === 'corp' && s.useKessan){
     if (s.advisory){
-      const m = s.ctax ? FEES.kessanMonths.withCtax : FEES.kessanMonths.noCtax;
-      const amt = base * m;
-      items.push({key:'kessan', sec:'annual', name:'法人決算料' + (s.ctax?'（消費税申告を含む）':''), unit:base, qty:m, uom:'ヵ月分', amount:amt, rm:'顧問料の' + m + 'ヵ月分'});
-      fx.push(`法人決算料 = ${yen(base)} × ${m}ヵ月 = ${yen(amt)}（消費税申告${s.ctax?'あり':'なし'}）`);
+      const ct = s.kessanCtax !== false;
+      const stdM = ct ? FEES.kessanMonths.withCtax : FEES.kessanMonths.noCtax;
+      const u = s.kessanUnit != null ? s.kessanUnit : base;
+      const m = s.kessanMonths != null ? s.kessanMonths : stdM;
+      const amt = u * m;
+      const manual = u !== base || m !== stdM;
+      items.push({key:'kessan', sec:'annual', name:'法人決算料' + (ct?'（消費税申告を含む）':'（消費税申告なし）'), unit:u, qty:m, uom:'ヵ月分', amount:amt,
+        rm: manual ? '単価・月数を個別設定' : '顧問料の' + m + 'ヵ月分'});
+      fx.push(`法人決算料 = ${yen(u)} × ${m}ヵ月 = ${yen(amt)}（消費税申告${ct?'あり':'なし'}${manual?'・個別設定':''}）`);
     } else {
       const amt = s.kessanAmt || 0;
       items.push({sec:'annual', name:'法人決算料（決算のみ・' + (s.kessanType==='check'?'チェックあり':'チェックなし') + '）', unit:amt, qty:1, uom:'式', amount:amt,
@@ -450,10 +476,15 @@ function compute(s){
   }
   if (s.entity === 'indiv'){
     if (s.useJigyo){
-      const m = s.ctax ? FEES.jigyoMonths.withCtax : FEES.jigyoMonths.noCtax;
-      const amt = base * m;
-      items.push({key:'jigyo', sec:'annual', name:'確定申告（事業所得）' + (s.ctax?'・消費税申告':''), unit:base, qty:m, uom:'ヵ月分', amount:amt, rm:'顧問料の' + m + 'ヵ月分'});
-      fx.push(`確定申告（事業所得） = ${yen(base)} × ${m}ヵ月 = ${yen(amt)}（消費税申告${s.ctax?'あり':'なし'}）`);
+      const ct = s.jigyoCtax !== false;
+      const stdM = ct ? FEES.jigyoMonths.withCtax : FEES.jigyoMonths.noCtax;
+      const u = s.jigyoUnit != null ? s.jigyoUnit : base;
+      const m = s.jigyoMonths != null ? s.jigyoMonths : stdM;
+      const amt = u * m;
+      const manual = u !== base || m !== stdM;
+      items.push({key:'jigyo', sec:'annual', name:'確定申告（事業所得）' + (ct?'・消費税申告':'（消費税申告なし）'), unit:u, qty:m, uom:'ヵ月分', amount:amt,
+        rm: manual ? '単価・月数を個別設定' : '顧問料の' + m + 'ヵ月分'});
+      fx.push(`確定申告（事業所得） = ${yen(u)} × ${m}ヵ月 = ${yen(amt)}（消費税申告${ct?'あり':'なし'}${manual?'・個別設定':''}）`);
     }
     if (s.useFudo){ const a=s.fudoAmt||0; items.push({sec:'annual', name:'確定申告（不動産所得）', unit:a, qty:1, uom:'式', amount:a, rm:a===FEES.fudo?'最低料金':''}); }
     if (s.useEtc){ const a=s.etcAmt||0; items.push({sec:'annual', name:'確定申告（二ヶ所給与・ふるさと納税・医療費控除等）', unit:a, qty:1, uom:'式', amount:a, rm:a===FEES.etc?'最低料金':''}); }
@@ -572,6 +603,8 @@ document.querySelectorAll('.chips').forEach(g=>{
   g.addEventListener('click', e=>{
     const b = e.target.closest('.chip'); if (!b || b.disabled) return;
     g.querySelectorAll('.chip').forEach(c=>c.classList.remove('on')); b.classList.add('on');
+    if (g.dataset.name === 'kessanCtax') $('kessanMonths').value = '';
+    if (g.dataset.name === 'jigyoCtax') $('jigyoMonths').value = '';
     if (g.dataset.name === 'kessanType'){ $('kessanAmt').value = yen(FEES.kessanOnly[b.dataset.v]); }
     render();
   });
@@ -602,7 +635,9 @@ function readState(){
     band: Number($('band').value), meet: Number(chipVal('meet')),
     manualFee: toNum($('manualFee').value), journals: toNum($('journals').value),
     addFee: toNum($('addFee').value), addLabel: $('addLabel').value.trim(), webDisc: toNum($('webDisc').value),
-    baseAdj: $('baseAdj').checked, ctax: chipVal('ctax')==='yes',
+    baseAdj: $('baseAdj').checked,
+    kessanCtax: chipVal('kessanCtax')==='yes', kessanUnit: toNum($('kessanUnit').value), kessanMonths: toNum($('kessanMonths').value),
+    jigyoCtax: chipVal('jigyoCtax')==='yes', jigyoUnit: toNum($('jigyoUnit').value), jigyoMonths: toNum($('jigyoMonths').value),
     useKessan: $('useKessan').checked, kessanType: chipVal('kessanType'), kessanAmt: toNum($('kessanAmt').value),
     useJigyo: $('useJigyo').checked, useFudo: $('useFudo').checked, fudoAmt: toNum($('fudoAmt').value),
     useJoto: $('useJoto').checked, jotoAmt: toNum($('jotoAmt').value), useEtc: $('useEtc').checked, etcAmt: toNum($('etcAmt').value),
@@ -639,8 +674,8 @@ function updateUI(s){
   $('advHint').textContent = s.advisory ? '' :
     (s.entity==='corp' ? '顧問料は計上しません。プラン・売上区分は年末調整などの基準額の計算に使います。'
                        : '顧問料は計上しません。確定申告料は、選んだプラン・売上区分の顧問料を基準に計算します。');
-  $('kessanHint').textContent = s.advisory ? `顧問料の${s.ctax?5:4}ヵ月分（消費税申告${s.ctax?'あり':'なし'}）` : '';
-  $('jigyoHint').textContent = `顧問料の${s.ctax?4:3}ヵ月分（消費税申告${s.ctax?'あり':'なし'}）`;
+  $('kessanAdv').style.display = s.advisory ? '' : 'none';
+  $('kessanHint').textContent = '';
   if (s.entity==='corp') $('honor').value = $('honor').value || '御中';
 }
 
@@ -703,6 +738,10 @@ function render(){
     return;
   }
   const t = r.totals;
+  // 単価・月数の欄に、空欄のときの計算値を薄く表示
+  $('kessanUnit').placeholder = $('jigyoUnit').placeholder = yen(t.base) + '（顧問料）';
+  $('kessanMonths').placeholder = String(s.kessanCtax ? FEES.kessanMonths.withCtax : FEES.kessanMonths.noCtax);
+  $('jigyoMonths').placeholder = String(s.jigyoCtax ? FEES.jigyoMonths.withCtax : FEES.jigyoMonths.noCtax);
   $('rTotal').textContent = yen(t.yearTotal) + ' 円';
   $('rMonthly').textContent = yen(t.monthly) + ' 円/月';
   $('rAnnual').textContent = yen(t.annual) + ' 円';
